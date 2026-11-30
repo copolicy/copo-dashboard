@@ -464,11 +464,13 @@ function TimelineSection({
   milestones,
   onAdd,
   onToggleCompleted,
+  onChangeDate,
   onDelete,
 }: {
   milestones: Milestone[];
   onAdd: (title: string, date: string, kind: MilestoneKind) => void;
   onToggleCompleted: (id: string, completed: boolean) => void;
+  onChangeDate: (id: string, date: string) => void;
   onDelete: (id: string) => void;
 }) {
   const [title, setTitle] = useState("");
@@ -498,7 +500,12 @@ function TimelineSection({
             onClick={() => onToggleCompleted(m.id, !m.completed)}
             aria-label="Toggle completed"
           />
-          <div className="milestone-date">{formatDate(m.date)}</div>
+          <DatePicker
+            className="milestone-date"
+            value={m.date}
+            format={formatDate}
+            onChange={(d) => onChangeDate(m.id, d)}
+          />
           <div className="milestone-label">
             {m.kind === "invoice" && (
               <span className="milestone-kind">💰 Invoice: </span>
@@ -568,6 +575,7 @@ export default function ProjectCard({
   onAddMilestone,
   onToggleMilestoneCompleted,
   onDeleteMilestone,
+  onChangeMilestoneDate,
   scrollOnExpand = true,
 }: {
   project: Project;
@@ -591,6 +599,7 @@ export default function ProjectCard({
   onAddMilestone: (title: string, date: string, kind: MilestoneKind) => void;
   onToggleMilestoneCompleted: (id: string, completed: boolean) => void;
   onDeleteMilestone: (id: string) => void;
+  onChangeMilestoneDate: (id: string, date: string) => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -783,6 +792,7 @@ export default function ProjectCard({
             milestones={milestones}
             onAdd={onAddMilestone}
             onToggleCompleted={onToggleMilestoneCompleted}
+            onChangeDate={onChangeMilestoneDate}
             onDelete={onDeleteMilestone}
           />
 

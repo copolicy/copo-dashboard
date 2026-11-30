@@ -33,6 +33,7 @@ export default function ProjectCardList({
   onAddMilestone,
   onToggleMilestoneCompleted,
   onDeleteMilestone,
+  onChangeMilestoneDate,
   onReorder,
   scrollOnExpand = true,
 }: {
@@ -78,6 +79,7 @@ export default function ProjectCardList({
     completed: boolean
   ) => void;
   onDeleteMilestone: (projectId: string, milestoneId: string) => void;
+  onChangeMilestoneDate: (projectId: string, milestoneId: string, date: string) => void;
   onReorder?: (section: string, orderedIds: string[]) => void;
 }) {
   // Drag a card by its grip to change the order. The order is shared with
@@ -194,6 +196,9 @@ export default function ProjectCardList({
           }
           onToggleMilestoneCompleted={(milestoneId, completed) =>
             onToggleMilestoneCompleted(project.id, milestoneId, completed)
+          }
+          onChangeMilestoneDate={(milestoneId, date) =>
+            onChangeMilestoneDate(project.id, milestoneId, date)
           }
           onDeleteMilestone={(milestoneId) =>
             onDeleteMilestone(project.id, milestoneId)

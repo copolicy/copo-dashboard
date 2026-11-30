@@ -271,6 +271,15 @@ export async function setMilestoneCompleted(
   if (error) throw error;
 }
 
+export async function setMilestoneDate(milestoneId: string, date: string) {
+  const { error } = await supabase
+    .from("timeline_milestones")
+    .update({ date })
+    .eq("id", milestoneId);
+
+  if (error) throw error;
+}
+
 export async function deleteMilestone(milestoneId: string) {
   const { error } = await supabase
     .from("timeline_milestones")

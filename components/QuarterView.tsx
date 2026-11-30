@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DatePicker from "@/components/DatePicker";
 import { plainText } from "@/components/LinkedText";
 import { isContractorArchived } from "@/components/ContractorsView";
@@ -76,7 +76,151 @@ type Marker = {
   done: boolean;
   late: boolean;
   title: string;
+  // What the hover card shows.
+  card: {
+    heading: string;
+    owner: string;
+    status: string | null;
+    amount: number | null;
+  };
+  // Present for client milestones and invoices, which can be edited from the card.
+  milestone?: { projectId: string; section: string; id: string; completed: boolean };
 };
+
+type MarkerActions = {
+  onChangeDate: (projectId: string, milestoneId: string, date: string) => void;
+  onToggleDone: (projectId: string, milestoneId: string, completed: boolean) => void;
+  onOpenClient: (section: string, projectId: string) => void;
+};
+
+const KIND_LABEL: Record<Marker["kind"], string> = {
+  milestone: "Milestone",
+  invoice: "Invoice",
+  end: "Contract ends",
+};
+
+// Hover card for a timeline marker. Hovering shows it; clicking pins it open
+// so the date can be changed or the milestone ticked off.
+function MarkerCard({
+  marker,
+  anchor,
+  pinned,
+  actions,
+  onClose,
+  onKeepOpen,
+  onLeave,
+}: {
+  marker: Marker;
+  anchor: DOMRect;
+  pinned: boolean;
+  actions?: MarkerActions;
+  onClose: () => void;
+  onKeepOpen: () => void;
+  onLeave: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ top: anchor.bottom + 8, left: anchor.left - 20 });
+
+  // Sit below the marker, flip above if there's no room, stay on screen.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    const margin = 8;
+    let top = anchor.bottom + 8;
+    if (top + height > window.innerHeight - margin) top = Math.max(margin, anchor.top - 8 - height);
+    const left = Math.min(
+      Math.max(margin, anchor.left + anchor.width / 2 - width / 2),
+      window.innerWidth - margin - width
+    );
+    setPos({ top, left });
+  }, [anchor, pinned]);
+
+  useEffect(() => {
+    if (!pinned) return;
+    function onDown(e: MouseEvent) {
+      const t = e.target as HTMLElement;
+      if (ref.current?.contains(t) || t.closest(".date-picker-popover") || t.closest(".qt-marker")) return;
+      onClose();
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pinned, onClose]);
+
+  const m = marker.milestone;
+  return (
+    <div
+      ref={ref}
+      className={`qt-card${pinned ? " pinned" : ""}`}
+      style={{ top: pos.top, left: pos.left }}
+      role="dialog"
+      aria-label={marker.card.heading}
+      onMouseEnter={onKeepOpen}
+      onMouseLeave={onLeave}
+    >
+      <div className="qt-card-top">
+        <span className={`qt-card-kind ${marker.kind}`}>{KIND_LABEL[marker.kind]}</span>
+        {marker.card.status && (
+          <span className={`qt-card-status${marker.late ? " late" : ""}`}>{marker.card.status}</span>
+        )}
+      </div>
+      <div className="qt-card-title">{marker.card.heading}</div>
+      <div className="qt-card-meta">
+        {marker.card.owner} · {fromIsoLong(marker.date)}
+        {marker.card.amount !== null && ` · ${money(marker.card.amount)}`}
+      </div>
+      {m && actions && (
+        pinned ? (
+          <div className="qt-card-actions">
+            <DatePicker
+              className="qt-card-date"
+              value={marker.date}
+              format={(iso) => `Move date · ${shortDate(iso)}`}
+              onChange={(d) => actions.onChangeDate(m.projectId, m.id, d)}
+            />
+            <button
+              type="button"
+              className="btn"
+              onClick={() => actions.onToggleDone(m.projectId, m.id, !m.completed)}
+            >
+              {m.completed
+                ? marker.kind === "invoice" ? "Mark not sent" : "Mark not done"
+                : marker.kind === "invoice" ? "Mark sent" : "Mark done"}
+            </button>
+            <button
+              type="button"
+              className="qt-card-link"
+              onClick={() => {
+                onClose();
+                actions.onOpenClient(m.section, m.projectId);
+              }}
+            >
+              Open {marker.card.owner} →
+            </button>
+          </div>
+        ) : (
+          <div className="qt-card-hint">Click to change the date</div>
+        )
+      )}
+    </div>
+  );
+}
+
+function fromIsoLong(iso: string) {
+  const [y, mo, d] = iso.split("-").map(Number);
+  return new Date(y, mo - 1, d).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
 
 type Row = {
   id: string;
@@ -123,6 +267,7 @@ function Timeline({
   todayIso,
   empty,
   legend,
+  actions,
 }: {
   title: string;
   rows: Row[];
@@ -130,8 +275,50 @@ function Timeline({
   todayIso: string;
   empty: string;
   legend: React.ReactNode;
+  actions?: MarkerActions;
 }) {
   const allClosures = useClosures();
+  const [active, setActive] = useState<{ marker: Marker; anchor: DOMRect; pinned: boolean } | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function cancelHide() {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+  }
+  function show(marker: Marker, el: HTMLElement) {
+    cancelHide();
+    setActive((a) => (a?.pinned ? a : { marker, anchor: el.getBoundingClientRect(), pinned: false }));
+  }
+  function hideSoon() {
+    cancelHide();
+    // A short delay lets the pointer travel from the marker onto the card.
+    hideTimer.current = setTimeout(() => setActive((a) => (a?.pinned ? a : null)), 120);
+  }
+  function pin(marker: Marker, el: HTMLElement) {
+    cancelHide();
+    setActive((a) =>
+      a?.pinned && a.marker.id === marker.id
+        ? null
+        : { marker, anchor: el.getBoundingClientRect(), pinned: true }
+    );
+  }
+
+  // Keep the open card in step with edits (new date, done state).
+  const liveMarker = active
+    ? rows.flatMap((r) => r.markers).find((m) => m.id === active.marker.id) ?? null
+    : null;
+
+  // A moved marker has a new spot on the timeline, and scrolling moves everything.
+  useEffect(() => {
+    if (!active) return;
+    // The card is pinned to where the marker was, so it closes when the page scrolls.
+    const close = (e: Event) => {
+      if ((e.target as HTMLElement)?.closest?.(".date-picker-popover")) return;
+      setActive(null);
+    };
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [active]);
   const closures = allClosures.filter(
     (c) => c.end_date >= range.startIso && c.start_date <= range.endIso
   );
@@ -191,11 +378,19 @@ function Timeline({
                     />
                   )}
                   {row.markers.map((m) => (
-                    <span
+                    <button
+                      type="button"
                       key={m.id}
-                      className={`qt-marker ${m.kind}${m.done ? " done" : ""}${m.late ? " late" : ""}`}
+                      className={`qt-marker ${m.kind}${m.done ? " done" : ""}${m.late ? " late" : ""}${
+                        active?.marker.id === m.id ? " active" : ""
+                      }`}
                       style={{ left: `${pct(m.date, range) + 50 / (daysBetween(range.startIso, range.endIso) + 1)}%` }}
-                      title={m.title}
+                      aria-label={m.title}
+                      onMouseEnter={(e) => show(m, e.currentTarget)}
+                      onMouseLeave={hideSoon}
+                      onFocus={(e) => show(m, e.currentTarget)}
+                      onBlur={hideSoon}
+                      onClick={(e) => pin(m, e.currentTarget)}
                     />
                   ))}
                 </div>
@@ -203,6 +398,18 @@ function Timeline({
             ))}
           </div>
         </div>
+      )}
+      {active && liveMarker && (
+        <MarkerCard
+          key={active.marker.id}
+          marker={liveMarker}
+          anchor={active.anchor}
+          pinned={active.pinned}
+          actions={actions}
+          onClose={() => setActive(null)}
+          onKeepOpen={cancelHide}
+          onLeave={hideSoon}
+        />
       )}
     </section>
   );
@@ -734,6 +941,7 @@ export default function QuarterView({
   onSelectProject,
   onSelectContractors,
   onToggleMilestoneCompleted,
+  onChangeMilestoneDate,
   onUpdateInvoice,
   onAddInvoice,
   onError,
@@ -743,10 +951,16 @@ export default function QuarterView({
   onSelectProject: (section: string, projectId: string) => void;
   onSelectContractors: () => void;
   onToggleMilestoneCompleted: (projectId: string, milestoneId: string, completed: boolean) => void;
+  onChangeMilestoneDate: (projectId: string, milestoneId: string, date: string) => void;
   onUpdateInvoice: (projectId: string, milestoneId: string, patch: { amount?: number | null; paid?: boolean }) => void;
   onAddInvoice: (projectId: string, title: string, date: string, amount: number | null) => Promise<void>;
   onError: (msg: string) => void;
 }) {
+  const markerActions: MarkerActions = {
+    onChangeDate: onChangeMilestoneDate,
+    onToggleDone: onToggleMilestoneCompleted,
+    onOpenClient: onSelectProject,
+  };
   const todayIso = toIso(new Date());
   const thisQuarter = quarterOf(new Date());
   const [quarter, setQuarter] = useState<Quarter>(thisQuarter);
@@ -783,9 +997,17 @@ export default function QuarterView({
           kind: m.kind,
           done: m.kind === "invoice" ? !!m.paid : m.completed,
           late: !m.completed && m.date < todayIso,
-          title: `${shortDate(m.date)} · ${m.kind === "invoice" ? "Invoice: " : ""}${plainText(m.title)}${
-            m.kind === "invoice" && amountOf(m) !== null ? ` · ${money(amountOf(m)!)}` : ""
-          }${m.completed ? (m.kind === "invoice" ? " · sent" : " · done") : ""}${m.paid ? " · paid" : ""}`,
+          title: `${p.name}, ${shortDate(m.date)}: ${plainText(m.title)}`,
+          card: {
+            heading: plainText(m.title),
+            owner: p.name,
+            status:
+              m.kind === "invoice"
+                ? m.paid ? "Paid" : m.completed ? "Sent" : m.date < todayIso ? "Not sent, late" : "Not sent"
+                : m.completed ? "Done" : m.date < todayIso ? "Late" : null,
+            amount: m.kind === "invoice" ? amountOf(m) : null,
+          },
+          milestone: { projectId: p.id, section: p.section, id: m.id, completed: m.completed },
         }));
       return {
         id: p.id,
@@ -831,6 +1053,12 @@ export default function QuarterView({
           done: c.end_date < todayIso,
           late: false,
           title: `${c.name}: contract ends ${shortDate(c.end_date)}`,
+          card: {
+            heading: `${c.name}'s contract ends`,
+            owner: c.role ?? c.name,
+            status: c.end_date < todayIso ? "Ended" : null,
+            amount: null,
+          },
         });
       }
       return {
@@ -917,6 +1145,7 @@ export default function QuarterView({
         range={range}
         todayIso={todayIso}
         empty="No clients with work in this quarter."
+        actions={markerActions}
         legend={
           <>
             <span className="qt-key"><i className="qt-marker milestone static" /> Milestone</span>

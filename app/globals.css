@@ -3381,3 +3381,154 @@ button.qt-name:hover {
     flex-wrap: wrap;
   }
 }
+
+/* Quarter view: markers are buttons with a hover card */
+button.qt-marker {
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+button.qt-marker:hover,
+button.qt-marker:focus-visible,
+button.qt-marker.active {
+  outline: none;
+  z-index: 4;
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+button.qt-marker.milestone:hover,
+button.qt-marker.milestone:focus-visible,
+button.qt-marker.milestone.active {
+  transform: rotate(45deg) scale(1.3);
+}
+button.qt-marker.invoice:hover,
+button.qt-marker.invoice:focus-visible,
+button.qt-marker.invoice.active,
+button.qt-marker.end:hover,
+button.qt-marker.end:focus-visible,
+button.qt-marker.end.active {
+  transform: scale(1.3);
+}
+.qt-card {
+  position: fixed;
+  z-index: 150;
+  width: 280px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+  padding: 12px 14px;
+  font-size: 13px;
+}
+.qt-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.qt-card-kind,
+.qt-card-status,
+.qt-card-hint {
+  font-family: var(--font-head), "Helvetica Neue", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 700;
+}
+.qt-card-kind {
+  color: var(--ink3);
+}
+.qt-card-kind.invoice {
+  color: var(--warn);
+}
+.qt-card-kind.end {
+  color: var(--danger);
+}
+.qt-card-status {
+  color: var(--ink2);
+  background: var(--active-bg);
+  padding: 2px 6px;
+}
+.qt-card-status.late {
+  color: var(--danger-text);
+  background: var(--danger-light);
+}
+.qt-card-title {
+  color: var(--ink);
+  line-height: 1.4;
+}
+.qt-card-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.qt-card-hint {
+  margin-top: 10px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.qt-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+}
+.qt-card-date {
+  flex: 0 0 auto;
+}
+.qt-card-date .date-picker-trigger {
+  width: auto;
+  border-radius: 0;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.qt-card-date .date-picker-trigger:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.qt-card-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink2);
+  cursor: pointer;
+}
+.qt-card-link:hover {
+  color: var(--accent);
+}
+
+/* Client page timeline: the date is a button that opens a date picker */
+.milestone .date-picker.milestone-date {
+  flex: 0 0 auto;
+  min-width: 56px;
+  padding-top: 0;
+}
+.milestone .milestone-date .date-picker-trigger {
+  width: auto;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 1px 4px 1px 0;
+  font-size: 11px;
+  color: var(--ink3);
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 3px;
+}
+.milestone .milestone-date .date-picker-trigger:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}

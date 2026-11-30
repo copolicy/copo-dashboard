@@ -38,6 +38,7 @@ import {
   statusForSection,
   resolveBlocker,
   setMilestoneCompleted,
+  setMilestoneDate,
   setPipelineStage,
   setProjectOrder,
   setProjectPhase,
@@ -476,6 +477,39 @@ export default function Home() {
     }
   }
 
+  async function handleChangeMilestoneDate(
+    projectId: string,
+    milestoneId: string,
+    date: string
+  ) {
+    const project = projects.find((p) => p.id === projectId);
+    const milestone = project?.timeline_milestones.find((m) => m.id === milestoneId);
+    if (!project || !milestone || milestone.date === date) return;
+    updateProject(projectId, (p) => ({
+      ...p,
+      timeline_milestones: p.timeline_milestones.map((m) =>
+        m.id === milestoneId ? { ...m, date } : m
+      ),
+    }));
+    try {
+      await setMilestoneDate(milestoneId, date);
+      if (milestone.gcal_event_id) {
+        fetch("/api/calendar/push", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventId: milestone.gcal_event_id,
+            title: plainText(milestone.title),
+            date,
+            projectName: project.name,
+          }),
+        }).catch(() => {});
+      }
+    } catch (e) {
+      setSyncError(String((e as Error).message ?? e));
+    }
+  }
+
   async function handleUpdateInvoice(
     projectId: string,
     milestoneId: string,
@@ -672,6 +706,7 @@ export default function Home() {
     onAddMilestone: handleAddMilestone,
     onToggleMilestoneCompleted: handleToggleMilestoneCompleted,
     onDeleteMilestone: handleDeleteMilestone,
+    onChangeMilestoneDate: handleChangeMilestoneDate,
   };
 
   return (
@@ -784,6 +819,7 @@ export default function Home() {
             onSelectProject={selectProject}
             onSelectContractors={() => setView({ type: "contractors" })}
             onToggleMilestoneCompleted={handleToggleMilestoneCompleted}
+            onChangeMilestoneDate={handleChangeMilestoneDate}
             onUpdateInvoice={handleUpdateInvoice}
             onAddInvoice={(projectId, title, date, amount) =>
               handleAddMilestone(projectId, title, date, "invoice", amount)

@@ -116,3 +116,32 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
     }
   );
 }
+
+// Moves an existing all-day event to a new date (and refreshes its title).
+export async function updateCalendarEvent(
+  eventId: string,
+  input: { title: string; date: string }
+): Promise<boolean> {
+  const auth = await getValidAccessToken();
+  if (!auth) return false;
+
+  const res = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+      auth.calendarId
+    )}/events/${eventId}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${auth.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        summary: input.title,
+        start: { date: input.date },
+        end: { date: input.date },
+      }),
+    }
+  );
+  if (!res.ok) console.error("Google Calendar event update failed", await res.text());
+  return res.ok;
+}
