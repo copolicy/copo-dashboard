@@ -183,3 +183,60 @@ create table if not exists discussion_points (
 );
 create index if not exists discussion_points_project_idx on discussion_points(project_id);
 alter table discussion_points disable row level security;
+
+-- Quarter view: invoice amounts and paid state, task completion dates,
+-- a log of client moves between sections, and quarterly goals.
+alter table timeline_milestones add column if not exists amount numeric(12,2);
+alter table timeline_milestones add column if not exists paid boolean not null default false;
+
+alter table tasks add column if not exists done_at timestamptz;
+create or replace function copo_task_done_at() returns trigger
+language plpgsql as $$
+begin
+  if new.done and (tg_op = 'INSERT' or not old.done) then
+    new.done_at := coalesce(new.done_at, now());
+  elsif not new.done then
+    new.done_at := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists tasks_done_at on tasks;
+create trigger tasks_done_at before insert or update of done on tasks
+  for each row execute function copo_task_done_at();
+
+create table if not exists project_events (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  from_section text,
+  to_section text,
+  from_stage text,
+  to_stage text,
+  created_at timestamptz not null default now()
+);
+create index if not exists project_events_created_idx on project_events(created_at);
+alter table project_events disable row level security;
+
+create or replace function copo_log_project_move() returns trigger
+language plpgsql as $$
+begin
+  if new.section is distinct from old.section
+     or new.pipeline_stage is distinct from old.pipeline_stage then
+    insert into project_events (project_id, from_section, to_section, from_stage, to_stage)
+    values (new.id, old.section, new.section, old.pipeline_stage, new.pipeline_stage);
+  end if;
+  return new;
+end $$;
+drop trigger if exists projects_log_move on projects;
+create trigger projects_log_move after update of section, pipeline_stage on projects
+  for each row execute function copo_log_project_move();
+
+create table if not exists quarterly_goals (
+  id uuid primary key default gen_random_uuid(),
+  quarter text not null,
+  text text not null,
+  done boolean not null default false,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists quarterly_goals_quarter_idx on quarterly_goals(quarter);
+alter table quarterly_goals disable row level security;

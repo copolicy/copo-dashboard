@@ -2856,3 +2856,528 @@ input[type="submit"],
     opacity: 1;
   }
 }
+
+/* =====================================================================
+   Quarter view: client and contractor timelines, goals, invoices, review
+   ===================================================================== */
+.qt-section {
+  margin-bottom: 36px;
+}
+.qt-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 8px;
+}
+.qt-section-head .section-title {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.qt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 11px;
+  color: var(--ink3);
+}
+.qt-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.qt-month,
+.qt-month-label,
+.qt-sub,
+.qt-closure-tag,
+.qt-review-table th,
+.qt-paid {
+  font-family: var(--font-head), "Helvetica Neue", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* timeline grid */
+.qt-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.qt-grid {
+  min-width: 760px;
+}
+.qt-row {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--rule-soft);
+  min-height: 40px;
+}
+.qt-row.muted .qt-name,
+.qt-row.muted .qt-bar,
+.qt-row.muted .qt-marker {
+  opacity: 0.45;
+}
+.qt-head-row {
+  min-height: 30px;
+}
+.qt-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 12px 6px 0;
+  min-width: 0;
+}
+.qt-name {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+span.qt-name {
+  cursor: default;
+}
+button.qt-name:hover {
+  color: var(--accent);
+}
+.qt-sub {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qt-track {
+  position: relative;
+  height: 40px;
+}
+.qt-months {
+  height: 30px;
+}
+.qt-month {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  border-left: 1px solid var(--rule);
+}
+.qt-closure-tag {
+  position: absolute;
+  bottom: 2px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--warn);
+  padding-left: 3px;
+  cursor: default;
+}
+.qt-weekline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--active-bg);
+}
+.qt-closure {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--warn-light),
+    var(--warn-light) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+}
+.qt-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  z-index: 3;
+}
+.qt-bar {
+  position: absolute;
+  top: 50%;
+  height: 10px;
+  margin-top: -5px;
+  z-index: 1;
+}
+.qt-bar.tone-client {
+  background: var(--accent-light);
+  border: 1px solid var(--accent);
+}
+.qt-bar.tone-internal {
+  background: #efefef;
+  border: 1px solid var(--ink3);
+}
+.qt-bar.tone-wrap {
+  background: var(--warn-light);
+  border: 1px solid var(--warn);
+}
+.qt-bar.tone-fulltime {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+}
+.qt-bar.tone-contract {
+  background: var(--ink);
+  border: 1px solid var(--ink);
+}
+.qt-bar.open-start {
+  border-left-style: dashed;
+}
+.qt-bar.open-end {
+  border-right-style: dashed;
+}
+.qt-bar.tone-fulltime.open-end {
+  -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+  mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+
+/* markers: diamond for milestones, round for invoices, bar for contract end */
+.qt-marker {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  z-index: 2;
+  background: #fff;
+  border: 2px solid var(--ink);
+  cursor: default;
+}
+.qt-marker.milestone {
+  transform: rotate(45deg);
+}
+.qt-marker.milestone.done {
+  background: var(--ink);
+}
+.qt-marker.invoice {
+  border-radius: 50%;
+  border-color: var(--warn);
+}
+.qt-marker.invoice.done {
+  background: var(--warn);
+}
+.qt-marker.late {
+  border-color: var(--danger);
+  background: var(--danger-light);
+}
+.qt-marker.end {
+  width: 3px;
+  height: 18px;
+  margin: -9px 0 0 -1.5px;
+  border: none;
+  background: var(--danger);
+}
+.qt-marker.end.done {
+  background: var(--ink3);
+}
+.qt-marker.static {
+  position: static;
+  margin: 0;
+  display: inline-block;
+}
+.qt-marker.milestone.static {
+  width: 8px;
+  height: 8px;
+}
+.qt-marker.invoice.static {
+  width: 9px;
+  height: 9px;
+}
+.qt-marker.end.static {
+  height: 12px;
+}
+.qt-closure-key {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--warn-light), var(--warn-light) 3px, var(--warn) 3px, var(--warn) 4px);
+}
+.qt-bar-key {
+  display: inline-block;
+  width: 18px;
+  height: 8px;
+}
+.qt-bar-key.tone-fulltime {
+  background: var(--accent);
+}
+.qt-bar-key.tone-contract {
+  background: var(--ink);
+}
+
+/* goals */
+.qt-goal-progress {
+  padding: 12px 0 6px;
+}
+.qt-goals .qt-goal {
+  align-items: center;
+}
+.qt-goal-input {
+  flex: 1;
+  font-size: 13px;
+}
+.qt-remove {
+  background: none;
+  border: none;
+  color: var(--ink3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+  opacity: 0;
+}
+.task-row:hover .qt-remove,
+.qt-remove:focus-visible {
+  opacity: 1;
+}
+.qt-remove:hover {
+  color: var(--danger);
+}
+@media (hover: none) {
+  .qt-remove {
+    opacity: 1;
+  }
+}
+.qt-add-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.qt-add-row .add-task-input {
+  flex: 1;
+  min-width: 160px;
+  font-size: 13px;
+  padding: 6px 0;
+}
+
+/* invoices */
+.qt-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.qt-totals b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.qt-totals .qt-owed b {
+  color: var(--warn);
+}
+.qt-note {
+  font-size: 12px;
+  color: var(--ink3);
+  margin-top: 8px;
+}
+.qt-invoice-month {
+  margin-top: 14px;
+}
+.qt-month-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink3);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.qt-none {
+  font-size: 12px;
+  color: var(--ink3);
+  padding: 6px 0;
+}
+.qt-invoice {
+  align-items: center;
+  gap: 10px;
+}
+.qt-invoice-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.qt-client-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.qt-client-link:hover {
+  color: var(--accent);
+}
+.qt-invoice-title {
+  font-size: 13px;
+  color: var(--ink2);
+}
+.qt-invoice-date {
+  font-size: 12px;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.qt-invoice-date.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+.qt-amount {
+  width: 96px;
+  flex: 0 0 96px !important;
+  min-width: 0 !important;
+  text-align: right;
+  font-size: 13px;
+}
+.qt-paid {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 1px solid var(--rule-soft);
+  background: transparent;
+  color: var(--ink3);
+  cursor: pointer;
+  min-width: 72px;
+}
+.qt-paid:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.qt-paid.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.qt-add-invoice .upcoming-select {
+  font-size: 12px;
+  padding: 5px 6px;
+  background: transparent;
+}
+.qt-add-invoice .date-picker-trigger,
+.qt-add-invoice > button:not(.btn) {
+  font-size: 12px;
+}
+
+/* review */
+.qt-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 4px;
+}
+.qt-review-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.qt-review-table th {
+  text-align: right;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink3);
+  padding: 10px 0 6px 12px;
+}
+.qt-review-table td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink2);
+}
+.qt-review-table td:last-child {
+  text-align: right;
+  width: 56px;
+}
+.qt-num {
+  text-align: right;
+  color: var(--ink) !important;
+  font-weight: 600;
+  padding-left: 12px !important;
+  white-space: nowrap;
+}
+.qt-num.qt-before {
+  color: var(--ink3) !important;
+  font-weight: 400;
+}
+.qt-change {
+  font-size: 11px;
+  color: var(--ink3);
+}
+.qt-change.up {
+  color: var(--accent);
+  font-weight: 700;
+}
+.qt-change.down {
+  color: var(--warn);
+  font-weight: 700;
+}
+.qt-meetings {
+  padding-top: 10px;
+}
+.qt-meeting-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 24px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 12px;
+}
+.qt-meeting-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink2);
+}
+.qt-meeting-bar {
+  height: 6px;
+  background: var(--active-bg);
+}
+.qt-meeting-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.qt-meeting-n {
+  text-align: right;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .quarter-view .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .quarter-view .page-header {
+    flex-wrap: wrap;
+  }
+  .qt-review {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .qt-row {
+    grid-template-columns: 130px 1fr;
+  }
+  .qt-invoice {
+    flex-wrap: wrap;
+  }
+}

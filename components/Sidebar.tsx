@@ -7,6 +7,7 @@ import { isContractorArchived } from "@/components/ContractorsView";
 
 export type View =
   | { type: "overview" }
+  | { type: "quarter" }
   | { type: "upcoming" }
   | { type: "intel" }
   | { type: "contractors" }
@@ -106,6 +107,7 @@ export default function Sidebar({
         {(
           [
             ["overview", "Overview", 0],
+            ["quarter", "Quarter", 0],
             ["upcoming", "Upcoming work", overdueCount],
             ["intel", "Key intel", 0],
             ["calendar", "Calendar", 0],

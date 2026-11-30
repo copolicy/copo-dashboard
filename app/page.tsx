@@ -15,6 +15,7 @@ import IntakeModal from "@/components/IntakeModal";
 import ClientPage from "@/components/ClientPage";
 import PersonView, { assignablePeople } from "@/components/PersonView";
 import UpcomingView from "@/components/UpcomingView";
+import QuarterView from "@/components/QuarterView";
 import { plainText } from "@/components/LinkedText";
 import SuggestedClients from "@/components/SuggestedClients";
 import { ClosuresContext } from "@/lib/closures";
@@ -46,6 +47,7 @@ import {
   setTaskWeek,
   setWorkspaceUrl,
   updateContractor,
+  updateInvoice,
   setContractorArchived,
   updateBlockerText,
   updateTaskTitle,
@@ -364,10 +366,11 @@ export default function Home() {
     projectId: string,
     title: string,
     date: string,
-    kind: MilestoneKind
+    kind: MilestoneKind,
+    amount: number | null = null
   ) {
     try {
-      const milestone = await addMilestone(projectId, title, date, kind);
+      const milestone = await addMilestone(projectId, title, date, kind, amount);
       updateProject(projectId, (p) => ({
         ...p,
         timeline_milestones: [...p.timeline_milestones, milestone],
@@ -468,6 +471,24 @@ export default function Home() {
     }));
     try {
       await setMilestoneCompleted(milestoneId, completed);
+    } catch (e) {
+      setSyncError(String((e as Error).message ?? e));
+    }
+  }
+
+  async function handleUpdateInvoice(
+    projectId: string,
+    milestoneId: string,
+    patch: { amount?: number | null; paid?: boolean }
+  ) {
+    updateProject(projectId, (p) => ({
+      ...p,
+      timeline_milestones: p.timeline_milestones.map((m) =>
+        m.id === milestoneId ? { ...m, ...patch } : m
+      ),
+    }));
+    try {
+      await updateInvoice(milestoneId, patch);
     } catch (e) {
       setSyncError(String((e as Error).message ?? e));
     }
@@ -755,6 +776,19 @@ export default function Home() {
             onEditTask={handleEditTask}
             onSelectProject={selectProject}
             people={assignable}
+          />
+        ) : view.type === "quarter" ? (
+          <QuarterView
+            projects={projects}
+            contractors={contractors}
+            onSelectProject={selectProject}
+            onSelectContractors={() => setView({ type: "contractors" })}
+            onToggleMilestoneCompleted={handleToggleMilestoneCompleted}
+            onUpdateInvoice={handleUpdateInvoice}
+            onAddInvoice={(projectId, title, date, amount) =>
+              handleAddMilestone(projectId, title, date, "invoice", amount)
+            }
+            onError={setSyncError}
           />
         ) : view.type === "intel" ? (
           <KeyIntel key={refreshKey} />

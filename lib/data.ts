@@ -8,6 +8,8 @@ import type {
   Contractor,
   IntakeDraft,
   KeyIntelItem,
+  QuarterActivity,
+  QuarterlyGoal,
   Milestone,
   MilestoneKind,
   PipelineStage,
@@ -235,15 +237,25 @@ export async function addMilestone(
   projectId: string,
   title: string,
   date: string,
-  kind: MilestoneKind
+  kind: MilestoneKind,
+  amount: number | null = null
 ) {
+  const row: Record<string, unknown> = { project_id: projectId, title, date, kind };
+  if (amount !== null) row.amount = amount;
   const { data, error } = await supabase
     .from("timeline_milestones")
-    .insert({ project_id: projectId, title, date, kind })
+    .insert(row)
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    if (amount !== null && error.message.includes("amount")) {
+      throw new Error(
+        "Invoice amounts can't be saved yet: the quarter-view migration in supabase/schema.sql still needs running. Add it without an amount for now."
+      );
+    }
+    throw error;
+  }
   return data;
 }
 
@@ -535,4 +547,74 @@ export async function updateDiscussionPointText(id: string, text: string) {
 export async function deleteDiscussionPoint(id: string) {
   const { error } = await supabase.from("discussion_points").delete().eq("id", id);
   if (error) throw error;
+}
+
+// Invoice amount and paid state, shown on the Quarter view.
+export async function updateInvoice(
+  milestoneId: string,
+  patch: { amount?: number | null; paid?: boolean }
+) {
+  const { error } = await supabase.from("timeline_milestones").update(patch).eq("id", milestoneId);
+  if (error) {
+    if (/amount|paid/.test(error.message)) {
+      throw new Error(
+        "Invoice amounts can't be saved yet: the quarter-view migration in supabase/schema.sql still needs running."
+      );
+    }
+    throw error;
+  }
+}
+
+// Goals for one quarter. Returns null if the table doesn't exist yet.
+export async function fetchQuarterlyGoals(quarter: string): Promise<QuarterlyGoal[] | null> {
+  const { data, error } = await supabase
+    .from("quarterly_goals")
+    .select("*")
+    .eq("quarter", quarter)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) return null;
+  return (data ?? []) as QuarterlyGoal[];
+}
+
+export async function addQuarterlyGoal(quarter: string, text: string, sortOrder: number) {
+  const { data, error } = await supabase
+    .from("quarterly_goals")
+    .insert({ quarter, text, sort_order: sortOrder })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as QuarterlyGoal;
+}
+
+export async function updateQuarterlyGoal(id: string, patch: { text?: string; done?: boolean }) {
+  const { error } = await supabase.from("quarterly_goals").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteQuarterlyGoal(id: string) {
+  const { error } = await supabase.from("quarterly_goals").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// Meetings, client moves and new leads between two dates (YYYY-MM-DD, inclusive).
+// events is null when the project_events table doesn't exist yet.
+export async function fetchQuarterActivity(fromIso: string, toIso: string): Promise<QuarterActivity> {
+  const from = `${fromIso}T00:00:00`;
+  const to = `${toIso}T23:59:59`;
+  const [meetings, events, leads] = await Promise.all([
+    supabase.from("client_meetings").select("project_id, met_at").gte("met_at", from).lte("met_at", to),
+    supabase.from("project_events").select("*").gte("created_at", from).lte("created_at", to),
+    supabase
+      .from("suggested_clients")
+      .select("name, source, created_at")
+      .gte("created_at", from)
+      .lte("created_at", to),
+  ]);
+  if (meetings.error) throw meetings.error;
+  return {
+    meetings: (meetings.data ?? []) as QuarterActivity["meetings"],
+    events: events.error ? null : ((events.data ?? []) as QuarterActivity["events"]),
+    leads: leads.error ? [] : ((leads.data ?? []) as QuarterActivity["leads"]),
+  };
 }

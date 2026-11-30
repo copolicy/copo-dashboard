@@ -31,6 +31,8 @@ export interface Task {
   // When the week label was last set, so an undated "next week" task
   // rolls into this week once that week arrives.
   week_set_at?: string | null;
+  // Set by a database trigger when the task is ticked off.
+  done_at?: string | null;
   created_at: string;
 }
 
@@ -52,6 +54,9 @@ export interface Milestone {
   kind: MilestoneKind;
   completed: boolean;
   gcal_event_id: string | null;
+  // Invoices only. Missing until the quarter-view migration has run.
+  amount?: number | string | null;
+  paid?: boolean;
   created_at: string;
 }
 
@@ -183,4 +188,32 @@ export interface DiscussionPoint {
   done: boolean;
   done_at: string | null;
   created_at: string;
+}
+
+// A studio goal for one quarter, e.g. quarter "2026-Q4".
+export interface QuarterlyGoal {
+  id: string;
+  quarter: string;
+  text: string;
+  done: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+// A client moving between sidebar sections or pipeline stages, logged by a trigger.
+export interface ProjectEvent {
+  id: string;
+  project_id: string;
+  from_section: string | null;
+  to_section: string | null;
+  from_stage: string | null;
+  to_stage: string | null;
+  created_at: string;
+}
+
+// Everything the quarter review needs that isn't already loaded with projects.
+export interface QuarterActivity {
+  meetings: { project_id: string; met_at: string }[];
+  events: ProjectEvent[] | null;
+  leads: { name: string; source: string; created_at: string }[];
 }
